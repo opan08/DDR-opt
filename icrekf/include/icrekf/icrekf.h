@@ -23,7 +23,7 @@
 #include <geometry_msgs/PointStamped.h>
 #include <nav_msgs/Odometry.h>
 
-
+// 一阶滤波器（低通滤波器）
 class FirstOrderFilter {
 private:
     double cutoffFrequency;
@@ -54,9 +54,9 @@ class ICREKF{
         ros::NodeHandle nh_;
 
         bool get_state_;
-        Eigen::Vector3d current_state_;
-        Eigen::Vector3d current_state_VVXVY_;
-        double current_state_omega_;
+        Eigen::Vector3d current_state_;//当前的位姿，x,y,yaw
+        Eigen::Vector3d current_state_VVXVY_;//当前的速度,vx, vy, omega
+        double current_state_omega_;//当前角速度omega
         ros::Time current_time_;
         ros::Time current_u_time_;
         double pre_u_duration_;
@@ -83,7 +83,7 @@ class ICREKF{
         ros::Subscriber control_sub_;
 
 
-        double state_pub_frequency_, state_pub_rate_;
+        double state_pub_frequency_, state_pub_rate_; //状态发布频率，状态发布周期state_pub_rate_ = 1.0 / state_pub_frequency_;
         ros::Timer state_pub_timer_;
         ros::Publisher state_XYTheta_pub_;
         ros::Publisher state_ICR_pub_;
@@ -119,12 +119,13 @@ class ICREKF{
             state_pub_rate_ = 1.0 / state_pub_frequency_;
             std::cout<<state_pub_frequency_<<std::endl;
             state_pub_timer_ = nh_.createTimer(ros::Duration(state_pub_rate_), &ICREKF::state_pub_timer_callback, this);
-            state_XYTheta_pub_ = nh_.advertise<nav_msgs::Odometry>("EKF_XYTheta", 1);
+            state_XYTheta_pub_ = nh_.advertise<nav_msgs::Odometry>("EKF_XYTheta", 1);//发布ekf计算的位姿
             state_ICR_pub_ = nh_.advertise<geometry_msgs::PointStamped>("EKF_ICR", 1);
             simple_state_ICR_pub_ = nh_.advertise<geometry_msgs::PointStamped>("Simple_EKF_ICR", 1);
             ICR_eigenvalues_pub_ = nh_.advertise<geometry_msgs::PointStamped>("EKF_ICR_eigenvalues", 1);
             ALL_ICR_eigenvalues_pub_ = nh_.advertise<geometry_msgs::PointStamped>("ALL_EKF_ICR_eigenvalues", 1);
 
+            //TODO: 下面3个初始化的第二个参数，直接使用state_pub_frequency_
             filter_yl_ = std::make_shared<FirstOrderFilter>(1, 1.0/state_pub_rate_);
             filter_yr_ = std::make_shared<FirstOrderFilter>(1, 1.0/state_pub_rate_);
             filter_xv_ = std::make_shared<FirstOrderFilter>(1, 1.0/state_pub_rate_);
@@ -182,12 +183,18 @@ class ICREKF{
 
         }
 
+        // not used
         void PoseSubCallback(const carstatemsgs::SimulatedCarState::ConstPtr &msg);
+
+        // 订阅控制信号
         void ControlSubCallback(const carstatemsgs::CarControl::ConstPtr &msg);
+        // 订阅odom数据
         void PoseOdomSubCallback(const nav_msgs::Odometry::ConstPtr &msg);
 
+        // 预测状态
         void get_forecast_x(Eigen::VectorXd& _x, Eigen::MatrixXd& _conv, const Eigen::Vector2d& input_u, const double& u_duration);
 
+        // 更新状态
         void get_update_x(Eigen::VectorXd& _x, Eigen::MatrixXd& _conv,  const Eigen::Vector3d& current_state);
         
         void state_pub_timer_callback(const ros::TimerEvent& event);

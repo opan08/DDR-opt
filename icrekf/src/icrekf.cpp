@@ -2,6 +2,7 @@
 #include "Eigen/Eigenvalues"
 #include "nav_msgs/Odometry.h"
 
+// not used
 void ICREKF::PoseSubCallback(const carstatemsgs::SimulatedCarState::ConstPtr &msg){
 
     if(!if_update_) return;
@@ -38,7 +39,8 @@ void ICREKF::PoseSubCallback(const carstatemsgs::SimulatedCarState::ConstPtr &ms
 }
 
 
-
+// odom回调函数
+// 通过odom更新状态
 void ICREKF::PoseOdomSubCallback(const nav_msgs::Odometry::ConstPtr &msg){
     if(!if_update_) return;
 
@@ -72,7 +74,8 @@ void ICREKF::PoseOdomSubCallback(const nav_msgs::Odometry::ConstPtr &msg){
     get_update_x(x_, conv_, current_state_);
 }
 
-
+// 订阅控制信号
+// 并且根据控制信号预测状态
 void ICREKF::ControlSubCallback(const carstatemsgs::CarControl::ConstPtr &msg){
     if(!if_update_) return;
 
@@ -95,7 +98,11 @@ void ICREKF::ControlSubCallback(const carstatemsgs::CarControl::ConstPtr &msg){
     if(start_time_ < 0 && current_u_.squaredNorm()>0.1) start_time_ = ros::Time::now().toSec();
 }
 
-
+// 根据控制量input_u，预测状态_x
+// _x —— 状态
+// _conv —— 协方差矩阵
+// input_u —— 控制量
+// u_duration —— 控制时长
 void ICREKF::get_forecast_x(Eigen::VectorXd& _x, Eigen::MatrixXd& _conv, const Eigen::Vector2d& input_u, const double& u_duration){
 
     if(!if_update_) return;
@@ -207,6 +214,7 @@ void ICREKF::get_forecast_x(Eigen::VectorXd& _x, Eigen::MatrixXd& _conv, const E
     return;
 }
 
+// 通过当前的状态current_state_，更新状态_x，更新协方差矩阵_conv
 void ICREKF::get_update_x(Eigen::VectorXd& _x, Eigen::MatrixXd& _conv,  const Eigen::Vector3d& current_state){
 
     if(!if_update_) return;
@@ -221,7 +229,7 @@ void ICREKF::get_update_x(Eigen::VectorXd& _x, Eigen::MatrixXd& _conv,  const Ei
 
 }
 
-
+// 发布状态
 void ICREKF::state_pub_timer_callback(const ros::TimerEvent& event){
     geometry_msgs::PointStamped ps;
     ps.header.frame_id = "base";
