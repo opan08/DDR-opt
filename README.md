@@ -47,7 +47,7 @@ catkin build
 You can run any of the following: 
 ``` bash
 roslaunch plan_manager planner_nmpc.launch # for robots controlled by wheel speeds
-roslaunch plan_manager planner_sim_unknown.launch # for planning in unknown space
+roslaunch plan_manager planner_sim_unknown.launch # for planning in unknown space 探索未知区域的launch
 roslaunch plan_manager planner_sim.launch # for robots controlled by linear and angular velocity
 ```
 

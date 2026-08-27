@@ -50,7 +50,7 @@ class Simulation{
         double State_Propa_rate_;
 
         ros::Time current_time_;
-        Eigen::Vector3d current_XYTheta_;
+        Eigen::Vector3d current_XYTheta_; //当前车的状态 x, y, theta
         Eigen::Vector4d current_SVAJ_;
         Eigen::Vector4d current_YOAJ_;
         double current_vy_;
@@ -96,9 +96,9 @@ class Simulation{
         ros::Subscriber Param_sub_;
         ros::Subscriber Conrtrol_sub_;
 
-        double ICR_yr_;
-        double ICR_yl_;
-        double ICR_xv_;
+        double ICR_yr_;//右轮距中心轴偏移
+        double ICR_yl_;//左轮距中心轴偏移
+        double ICR_xv_;//轴心到车体中心的距离
 
     public:
         Simulation(ros::NodeHandle nh){
@@ -153,8 +153,8 @@ class Simulation{
             Pose_sub_ = nh_.subscribe<carstatemsgs::CarState>("/simulation/PoseSub",1,&Simulation::PoseSubCallback,this,ros::TransportHints().unreliable());
             // Pose_sub_ = nh_.subscribe<carstatemsgs::CarState>("/simulation/PoseSub",1,&Simulation::PoseSubCallback,this);
             Pose_pub_ = nh_.advertise<carstatemsgs::CarState>("/simulation/PosePub",1);
-            Pose_pose_pub_ = nh_.advertise<geometry_msgs::PoseStamped>("/simulation/PosePosePub",1);
-            Pose_odom_pub_ = nh_.advertise<nav_msgs::Odometry>("/simulation/PoseOdomPub",1);
+            Pose_pose_pub_ = nh_.advertise<geometry_msgs::PoseStamped>("/simulation/PosePosePub",1); //发布当前位姿
+            Pose_odom_pub_ = nh_.advertise<nav_msgs::Odometry>("/simulation/PoseOdomPub",1); //发布里程计
 
             Rviz_pub_ = nh_.advertise<visualization_msgs::MarkerArray>("simulation/RvizCar",1);
             Rviz_Arrow_pub_ = nh_.advertise<visualization_msgs::Marker>("simulation/RvizCarArrow",1);
@@ -273,6 +273,7 @@ class Simulation{
             current_YOAJ_[0] += current_YOAJ_[1] * State_Propa_rate_;
         }
 
+        // 发布当前位姿和里程计
         void PoseOdomPubCallback(const ros::TimerEvent& event){
             geometry_msgs::PoseStamped pose;
             pose.header.frame_id = "world";
@@ -377,7 +378,7 @@ class Simulation{
             marker.color.b = 0.854;
             marker.header.stamp = ros::Time::now();
 
-            // Car body
+            // Car body 发布车的外形
             marker.mesh_resource = "package://simulator/urdf/scout_mini.dae";
             // marker.mesh_resource = "package://simulator/urdf/track2.dae";
             // marker.mesh_resource = "package://simulator/urdf/yunjing.dae";
@@ -414,7 +415,7 @@ class Simulation{
             Rviz_pub_.publish(rviz_marker_array);
             marker.mesh_resource.clear();
 
-            // arrow
+            // arrow 发布车上面的箭头
             marker.header.frame_id = "world";
             marker.ns = "rvizCarArrow";
             marker.lifetime = ros::Duration();

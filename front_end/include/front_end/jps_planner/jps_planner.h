@@ -59,7 +59,7 @@ namespace JPS
 
         public:
 
-            FlatTrajData flat_traj_;
+            FlatTrajData flat_traj_; //JPS规划出来的轨迹
 
             double jps_truncation_time_;
 

@@ -160,6 +160,7 @@ MSPlanner::MSPlanner(const Config &conf, ros::NodeHandle &nh, std::shared_ptr<SD
     readParam(ros::this_node::getName() + "/if_standard_diff", if_standard_diff_);
 }
 
+// 优化轨迹
 bool MSPlanner::minco_plan(const FlatTrajData &flat_traj){
 
     ros::Time minco_start = ros::Time::now();

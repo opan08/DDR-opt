@@ -48,9 +48,12 @@ MpcController::MpcController(const ros::NodeHandle &nh){
     traj_.setRes(state_seq_res, Integral_appr_resInt);
     new_traj_.setRes(state_seq_res, Integral_appr_resInt);
 
-    traj_sub_ = nh_.subscribe<carstatemsgs::Polynome>("traj", 1, &MpcController::TrajCallback, this);
+    traj_sub_ = nh_.subscribe<carstatemsgs::Polynome>("traj", 1, &MpcController::TrajCallback, this);  //订阅轨迹
     // odom_sub_ = nh_.subscribe<carstatemsgs::CarState>("odom", 1, &MpcController::OdomCallback, this);
+    // 订阅里程计数据为了获取位姿，没有获取里程计的速度
     odom_sub_ = nh_.subscribe<nav_msgs::Odometry>("odom", 1, &MpcController::OdomCallback, this);
+
+    // 发布的话题
     sequence_pub_ = nh_.advertise<sensor_msgs::PointCloud2>("/mpc/sequence",1);
     cmd_pub_ = nh_.advertise<carstatemsgs::CarState>("cmd",1);
 
@@ -230,6 +233,8 @@ void MpcController::getLinearModel(const MPCState& s)
     C(1) = -A(1, 2) * s.theta;
 }
 
+// 状态更新
+// 输入：s 状态，a 线速度，yaw_dot 角速度
 void MpcController::stateTrans(MPCState& s, double a, double yaw_dot)
 {
     if (yaw_dot >= max_omega)
@@ -255,7 +260,7 @@ void MpcController::stateTrans(MPCState& s, double a, double yaw_dot)
     s.v = a;
 }
 
-
+// 预测状态，长度是T+1，其中T是mpc的步数长度，使用非线性模型
 void MpcController::predictMotion(void)
 {
     xbar[0] = now_state;
@@ -268,6 +273,7 @@ void MpcController::predictMotion(void)
     }
 }
 
+// 当前这个带参数版本以 xbar 为线性化基准，使用线性模型和 MPC 最新求出的 output 生成最终预测轨迹 xopt
 void MpcController::predictMotion(MPCState* b)
 {
     b[0] = xbar[0];
@@ -280,18 +286,22 @@ void MpcController::predictMotion(MPCState* b)
 
     for (int i = 1; i < T + 1; i++)
     {
+        // 构造控制矩阵 B
         Bx = Eigen::Matrix<double, 3, 2>::Zero();
         Bx(0, 0) = cos(xbar[i - 1].theta) * dt;
         Bx(1, 0) = sin(xbar[i - 1].theta) * dt;
         Bx(2, 1) = dt;
 
-        Ax = Eigen::Matrix3d::Identity();
+        // 构造状态矩阵 A，状态矩阵 (A) 是对离散运动学模型关于状态变量求一阶偏导，也就是计算雅可比矩阵得到的。
+        Ax = Eigen::Matrix3d::Identity(); //初始化
         Ax(0, 2) = -Bx(1, 0) * xbar[i - 1].v;
         Ax(1, 2) = Bx(0, 0) * xbar[i - 1].v;
 
+        // 构造线性化补偿项 C
         Cx = Eigen::Vector3d::Zero();
         Cx(0) = -Ax(0, 2) * xbar[i - 1].theta;
         Cx(1) = -Ax(1, 2) * xbar[i - 1].theta;
+        // 递推下一时刻状态
         xnext = Ax * Eigen::Vector3d(temp.x, temp.y, temp.theta) +
                 Bx * Eigen::Vector2d(output(0, i - 1), output(1, i - 1)) + Cx;
         temp.x = xnext(0);
@@ -572,7 +582,7 @@ void MpcController::getCmd(void)
     Last_plan_time = ros::Time::now().toSec();
     for (iter = 0; iter < max_iter; iter++)
     {
-        predictMotion();
+        predictMotion(); //为了求得参考轨迹xbar
         last_output = output;
         solveMPCV();
         double du = 0;

@@ -32,9 +32,9 @@ class MPCState{
     public:
         double x = 0;
         double y = 0;
-        double v = 0;
-        double theta = 0;
-        double w = 0;
+        double v = 0;     //线速度
+        double theta = 0; //航向角
+        double w = 0;     //角速度
 };
 
 class TrajPoint{
@@ -85,7 +85,7 @@ class MpcController{
         int max_iter;
         // Time step of MPC prediction
         double dt;
-        // Number of time steps of MPC prediction
+        // Number of time steps of MPC prediction MPC的预测步数
         int T;
         // Due to calculation time delay, send the control quantity of the delay_num-th step, generally the value is calculation time divided by step length
         int delay_num;
@@ -111,7 +111,7 @@ class MpcController{
         Eigen::MatrixXd B;
         Eigen::VectorXd C;
 
-        // MPC state matrix
+        // MPC state matrix 非线性预测的参考轨迹
         MPCState xbar[500];
         // Reference state
         Eigen::MatrixXd xref;

@@ -45,7 +45,7 @@
   <!-- Whether to use the standard differential model -->
   <arg name="if_standard_diff_" value="true"/>
 
-  
+  <!-- 规划的状态机控制 -->  
   <node name="global_planning" pkg="plan_manager" type="global_planning" output="screen">
     <rosparam file="$(find front_end)/config/jps$(arg velocity_suffix).yaml" command="load"/>
     <rosparam file="$(find plan_manager)/config/car$(arg velocity_suffix).yaml" command="load"/>
@@ -120,8 +120,9 @@
     </node>
   </group>
 
-  <node name="plotjuggler" pkg="plotjuggler" type="plotjuggler" output="screen" args="-l $(find plan_manager)/plotjuggler/plotjuggler.xml"/>
+  <!-- <node name="plotjuggler" pkg="plotjuggler" type="plotjuggler" output="screen" args="-l $(find plan_manager)/plotjuggler/plotjuggler.xml"/> -->
 
+  <!--  -->
   <node name="global_map_node" pkg="simulator" type="global_map_node" output="screen">
     <!-- Map input method -->
     <!-- 1: Read map from yaml file -->
@@ -174,7 +175,7 @@
     </node>
   </group>
 
-
+  <!-- icrekf主要用于预测并且发布状态 -->
   <node name="icrekf" pkg="icrekf" type="icrekf" output="screen">
     <param name="Pose_sub_Reduce_frequency_" value="0"/>
     <param name="state_pub_frequency" value="100.0"/>
@@ -198,7 +199,9 @@
     <param name="xv_standard" value="$(arg ICR_xv_)"/>
 
     <remap from="ref_pose" to="/simulation/SimulatedCarState"/>
+    <!-- 订阅仿真器里面的odom -->
     <remap from="odom" to="/simulation/PoseOdomPub"/>
+    <!-- 定也u仿真器里面的控制 -->
     <remap from="control" to="/simulation/ControlPub"/>
     <remap from="EKF_XYTheta" to="/ICREKF/EKF_XYTheta"/>
     <remap from="EKF_ICR" to="/ICREKF/EKF_ICR"/>

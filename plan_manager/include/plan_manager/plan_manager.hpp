@@ -61,8 +61,8 @@ class PlanManager
 
     ros::Time loop_start_time_;
 
-    bool have_geometry_;
-    bool have_goal_;
+    bool have_geometry_; //是否收到里程计消息
+    bool have_goal_; //是否收到目标点
 
     bool if_fix_final_;
     Eigen::Vector3d final_state_;
@@ -73,27 +73,31 @@ class PlanManager
 
     double predicted_traj_start_time_;
 
-    StateMachine state_machine_ = StateMachine::INIT;
+    StateMachine state_machine_ = StateMachine::INIT; //状态机，初始化为初始状态
 
   public:
     PlanManager(ros::NodeHandle nh){
       nh_ = nh;
       
+      // 读取sdfmap
       sdfmap_ = std::make_shared<SDFmap>(nh);
       visualizer_ = std::make_shared<Visualizer>(nh);
       msplanner_ = std::make_shared<MSPlanner>(Config(ros::NodeHandle("~")), nh_, sdfmap_);
+      // 初始化jps_planner（前端规划器）
       jps_planner_ = std::make_shared<JPS::JPSPlanner>(sdfmap_, nh_);
 
+      // 初始化goal_sub_（目标点订阅）
       goal_sub_ = nh_.subscribe<geometry_msgs::PoseStamped>("/move_base_simple/goal",1,&PlanManager::goal_callback,this);
       // current_state_sub_ = nh_.subscribe<carstatemsgs::CarState>("/simulation/PosePub",1,&PlanManager::GeometryCallback,this);
       current_state_sub_ = nh_.subscribe<nav_msgs::Odometry>("odom",1,&PlanManager::GeometryCallback,this);
+      // 主线程循环
       main_thread_timer_ = nh_.createTimer(ros::Duration(0.001),&PlanManager::MainThread, this);
       cmd_pub_ = nh_.advertise<carstatemsgs::CarState>("/simulation/PoseSub",1);
       emergency_stop_pub_ = nh_.advertise<std_msgs::Bool>("/planner/emergency_stop",1);
 
       record_pub_ = nh_.advertise<visualization_msgs::Marker>("/planner/calculator_time",1);
 
-      mpc_polynome_pub_ = nh_.advertise<carstatemsgs::Polynome>("traj", 1);
+      mpc_polynome_pub_ = nh_.advertise<carstatemsgs::Polynome>("traj", 1); //发布mpc参考轨迹，给mpc跟随用
 
       have_geometry_ = false;
       have_goal_ = false;
@@ -146,6 +150,7 @@ class PlanManager
     void goal_callback(const geometry_msgs::PoseStamped::ConstPtr &msg){
       // Ignore the given goal at runtime, commenting out this check may cause unexpected bugs
       // Especially when there is no re-planning
+      // 如果不是空闲状态，则直接返回
       if(state_machine_ != StateMachine::IDLE){
         ROS_ERROR("Haven't reached the goal yet!!");
         return;
@@ -167,12 +172,14 @@ class PlanManager
     
     }
 
+    // 主线程，1000hz
     void MainThread(const ros::TimerEvent& event){
       
       if(!have_geometry_ || !have_goal_) return;
 
-      // collision check
+      // collision check 碰撞检测
       if(have_geometry_){
+        // 通过当前位置，获取与最近障碍物的距离，小于0表示与障碍物碰撞
         if(sdfmap_->getDistanceReal(Eigen::Vector2d(current_state_XYTheta_.x(), current_state_XYTheta_.y())) < 0.0){
           std_msgs::Bool emergency_stop;
           emergency_stop.data = true;
@@ -202,6 +209,7 @@ class PlanManager
         // Use predicted distance for replanning in planning state
         else if(state_machine_ == StateMachine::PLANNING || state_machine_ == StateMachine::REPLAN){
           
+          // 判断是否已经到达目标点
           if(((current_state_XYTheta_ - goal_state_).head(2).squaredNorm() + fmod(fabs((plan_start_state_XYTheta - goal_state_)[2]), 2.0 * M_PI)*0.02 < 1.0) ||
              msplanner_->final_traj_.getTotalDuration() < max_replan_time_){
             state_machine_ = StateMachine::GOINGTOGOAL;
@@ -242,14 +250,14 @@ class PlanManager
 
         // front end
         ros::Time astar_start_time = ros::Time::now();
-        if(!findJPSRoad()){
+        if(!findJPSRoad()){ //如果没法找到JPS路径，则直接stop
           state_machine_ = EMERGENCY_STOP;
           ROS_ERROR("EMERGENCY_STOP!!! can not find astar road !!!");
           return;
         }
         ROS_INFO("\033[41;37m all of front end time:%f \033[0m", (ros::Time::now()-astar_start_time).toSec());
 
-        // optimizer
+        // optimizer 优化
         bool result = msplanner_->minco_plan(jps_planner_->flat_traj_);
         if(!result){
           return;
@@ -284,6 +292,7 @@ class PlanManager
 
     }
 
+    // 规划JPS路径，true表示能找到路径
     bool findJPSRoad(){
 
       ros::Time current = ros::Time::now();
@@ -355,6 +364,7 @@ class PlanManager
       return true;
     }
 
+    // 发布mpc路径
     void MPCPathPub(const double& traj_start_time){
       Eigen::MatrixXd initstate = msplanner_->get_current_iniState();
       Eigen::MatrixXd finState = msplanner_->get_current_finState();

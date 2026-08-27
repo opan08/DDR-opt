@@ -840,11 +840,12 @@ double SDFmap::getDistWithGradBilinear(const Eigen::Vector2d &pos){
   return dist; 
 }
 
+// 通过位置(x,y)，获取与最近障碍物的距离
 double SDFmap::getDistanceReal(const Eigen::Vector2d& pos){
   if(pos.x()<global_x_lower_||pos.y()<global_y_lower_||pos.x()>global_x_upper_||pos.y()>global_y_upper_){
     return 10000;
   }
-  Eigen::Vector2i idx = coord2gridIndex(pos);
+  Eigen::Vector2i idx = coord2gridIndex(pos); //转换成索引
   return distance_buffer_all_[idx.x() * GLY_SIZE_ + idx.y()];
 }
 
